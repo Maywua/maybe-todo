@@ -40,9 +40,10 @@ export function newId(): string {
 function normalizeNote(value: unknown): Note | null {
   if (!value || typeof value !== "object") return null;
   const note = value as Partial<Note>;
+  const rawType = (value as { type?: unknown }).type;
   if (
     typeof note.id !== "string" ||
-    (note.type !== "text" && note.type !== "todo") ||
+    (rawType !== "block" && rawType !== "todo" && rawType !== "text") ||
     typeof note.title !== "string" ||
     typeof note.content !== "object" ||
     note.content === null ||
@@ -55,15 +56,16 @@ function normalizeNote(value: unknown): Note | null {
   ) {
     return null;
   }
+  const type: NoteType = rawType === "text" ? "block" : rawType;
   const content = note.content as NoteContent;
   return {
     id: note.id,
-    type: note.type,
+    type,
     title: note.title,
     summary:
       typeof note.summary === "string"
         ? note.summary
-        : summarizeContent(note.type, content),
+        : summarizeContent(type, content),
     content,
     order: note.order,
     createdAt: note.createdAt,
@@ -80,9 +82,23 @@ function readAll(): Note[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed
+    const notes = parsed
       .map(normalizeNote)
       .filter((note): note is Note => note !== null);
+    const hasLegacyText = parsed.some(
+      (item) =>
+        item !== null &&
+        typeof item === "object" &&
+        (item as { type?: unknown }).type === "text",
+    );
+    if (hasLegacyText) {
+      try {
+        writeAll(notes);
+      } catch {
+        // 读取时迁移失败不影响当前展示。
+      }
+    }
+    return notes;
   } catch {
     return [];
   }

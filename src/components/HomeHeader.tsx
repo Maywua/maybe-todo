@@ -30,7 +30,7 @@ export default function HomeHeader({ onNew, onOpenPanel, blocked }: Props) {
 
   const handleAddClick = () => {
     add.setOpen(false);
-    onNew("text");
+    onNew("block");
   };
 
   const addControl = (
@@ -55,7 +55,7 @@ export default function HomeHeader({ onNew, onOpenPanel, blocked }: Props) {
           icon={<NoteIcon className="size-4" />}
           onClick={() => {
             add.setOpen(false);
-            onNew("text");
+            onNew("block");
           }}
         >
           新建笔记

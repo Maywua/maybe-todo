@@ -1,4 +1,4 @@
-﻿import fs from "node:fs";
+import fs from "node:fs";
 import path from "node:path";
 
 const dir = path.resolve(".appdata-pagination");
@@ -9,7 +9,7 @@ const now = Date.now();
 const lines = ["第一行内容", "第二行内容", "第三行内容", "第四行内容", "第五行内容", "第六行内容"].join("\n");
 const notes = Array.from({ length: 100 }, (_, index) => ({
   id: `page-test-${String(index + 1).padStart(3, "0")}`,
-  type: "text",
+  type: "block",
   title: `分页测试 ${String(index + 1).padStart(3, "0")}`,
   content: { version: 1, format: "plain", text: lines },
   order: index,

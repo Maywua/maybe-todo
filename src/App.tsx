@@ -116,6 +116,9 @@ export default function App() {
           "--backdrop-dot": `color-mix(in srgb, ${DARK_MODE_COLORS.muted} 22%, transparent)`,
           "--backdrop-line": `color-mix(in srgb, ${DARK_MODE_COLORS.muted} 16%, transparent)`,
           "--backdrop-glow": `color-mix(in srgb, ${DARK_MODE_COLORS.noteBackground} 80%, transparent)`,
+          "--selection-bg": `color-mix(in srgb, ${DARK_MODE_COLORS.themeDark} 34%, transparent)`,
+          "--selection-text": "var(--color-ink)",
+          "--theme-on-dark": DARK_MODE_COLORS.appBackground,
         } as CSSProperties)
       : ({
           "--app-bg": theme.colors.appBackground,
@@ -130,6 +133,9 @@ export default function App() {
           "--backdrop-dot": `color-mix(in srgb, ${theme.colors.edge} 52%, transparent)`,
           "--backdrop-line": `color-mix(in srgb, ${theme.colors.edge} 40%, transparent)`,
           "--backdrop-glow": `color-mix(in srgb, ${theme.colors.background} 55%, transparent)`,
+          "--selection-bg": `color-mix(in srgb, ${theme.colors.edge} 72%, transparent)`,
+          "--selection-text": "var(--color-ink)",
+          "--theme-on-dark": "var(--color-ink)",
         } as CSSProperties);
 
   useEffect(() => {
@@ -665,7 +671,7 @@ function EmptyHome({ onNew }: { onNew: (type: NoteType) => void }) {
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
         <button
           type="button"
-          onClick={() => onNew("text")}
+          onClick={() => onNew("block")}
           className="cursor-pointer rounded-xl bg-ink px-4 py-2 text-[13px] font-medium text-paper transition hover:bg-ink/85"
         >
           新建笔记

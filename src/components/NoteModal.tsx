@@ -15,9 +15,18 @@ import {
   formatRelativeTime,
   graphemeLength,
 } from "../lib/format";
-import { emptyContent, type Note, type NoteType } from "../types";
+import { emptyContent, type Note, type NoteContent, type NoteType } from "../types";
 import type { PanelStyle } from "../lib/settings";
+import type { InlineSelectionState } from "../editor/BlockEditor";
+import {
+  contentFromDocument,
+  createEmptyDocument,
+  documentFromContent,
+  isContentEmpty,
+} from "../editor/document";
+import { PlainBlockEditor } from "../editor/PlainBlockEditor";
 import { ArrowLeftIcon, CloseIcon, LockIcon, MenuIcon } from "./icons";
+import InlineToolbar from "./InlineToolbar";
 import MenuPanel from "./MenuPanel";
 
 type Status = "idle" | "saving" | "saved" | "error";
@@ -53,6 +62,8 @@ export default function NoteModal({
   const [error, setError] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [inlineSelection, setInlineSelection] =
+    useState<InlineSelectionState | null>(null);
 
   const savedRef = useRef<Note | null>(note);
   const titleRef = useRef(title);
@@ -62,9 +73,61 @@ export default function NoteModal({
   const menuCloseTimer = useRef<number | null>(null);
   const closingRef = useRef(false);
   const closeTimer = useRef<number | null>(null);
+  const editorHostRef = useRef<HTMLDivElement | null>(null);
+  const editorRef = useRef<PlainBlockEditor | null>(null);
+  const initialDocumentRef = useRef(
+    type === "block" ? documentFromContent(note?.content) : createEmptyDocument(),
+  );
+  const contentRef = useRef<NoteContent>(
+    type === "block"
+      ? contentFromDocument(initialDocumentRef.current)
+      : note?.content ?? emptyContent(type),
+  );
+
+  useEffect(() => {
+    if (type !== "block") return;
+    const host = editorHostRef.current;
+    if (!host) return;
+    const editor = new PlainBlockEditor({
+      initialDocument: initialDocumentRef.current,
+      readOnly: locked,
+      onChange: (document) => {
+        const content = contentFromDocument(document);
+        contentRef.current = content;
+        if (closingRef.current || locked) return;
+        setStatus("saving");
+        setError(null);
+        if (timerRef.current !== null) {
+          window.clearTimeout(timerRef.current);
+        }
+        timerRef.current = window.setTimeout(() => {
+          timerRef.current = null;
+          void persist(titleRef.current, content);
+        }, 500);
+      },
+    });
+    editorRef.current = editor;
+    editor.mount(host);
+    editor.setSelectionListener((state) => {
+      setInlineSelection(state.rect ? state : null);
+    });
+    return () => {
+      editor.setSelectionListener(null);
+      editor.destroy();
+      editorRef.current = null;
+      setInlineSelection(null);
+    };
+  }, [note?.id, type]);
+
+  useEffect(() => {
+    editorRef.current?.setReadOnly(locked);
+  }, [locked]);
 
   const persistNow = useCallback(
-    async (nextTitle: string): Promise<boolean> => {
+    async (
+      nextTitle: string,
+      nextContent: NoteContent,
+    ): Promise<boolean> => {
       if (timerRef.current !== null) {
         window.clearTimeout(timerRef.current);
         timerRef.current = null;
@@ -72,12 +135,19 @@ export default function NoteModal({
       const normalized = nextTitle.trim();
       const current = savedRef.current;
 
-      if (!current && normalized === "") {
+      if (!current && normalized === "" && isContentEmpty(nextContent)) {
         setStatus("idle");
         setError(null);
         return true;
       }
-      if (current && normalized === current.title) {
+      const contentChanged =
+        !current ||
+        JSON.stringify(current.content) !== JSON.stringify(nextContent);
+      if (
+        current &&
+        normalized === current.title &&
+        !contentChanged
+      ) {
         setStatus("saved");
         setError(null);
         return true;
@@ -90,16 +160,17 @@ export default function NoteModal({
           ? await updateNote({
             id: current.id,
             title: normalized,
-            content: current.content,
+            content: nextContent,
             completedAt: current.completedAt,
           })
           : await createNote({
             type,
             title: normalized,
-            content: emptyContent(type),
+            content: nextContent,
           });
         const created = !current;
         savedRef.current = saved;
+        contentRef.current = saved.content;
         setSavedNote(saved);
         setSavedAt(saved.updatedAt);
         setStatus("saved");
@@ -116,10 +187,10 @@ export default function NoteModal({
 
   const chainRef = useRef<Promise<boolean>>(Promise.resolve(true));
   const persist = useCallback(
-    (nextTitle: string): Promise<boolean> => {
+    (nextTitle: string, nextContent: NoteContent): Promise<boolean> => {
       const run = chainRef.current.then(
-        () => persistNow(nextTitle),
-        () => persistNow(nextTitle),
+        () => persistNow(nextTitle, nextContent),
+        () => persistNow(nextTitle, nextContent),
       );
       chainRef.current = run;
       return run;
@@ -129,11 +200,14 @@ export default function NoteModal({
 
   const close = useCallback(async () => {
     if (closingRef.current) return;
+    setInlineSelection(null);
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
     }
-    const ok = await persist(titleRef.current);
+    const document = editorRef.current?.getDocument();
+    if (document) contentRef.current = contentFromDocument(document);
+    const ok = await persist(titleRef.current, contentRef.current);
     if (!ok || closingRef.current) return;
     closingRef.current = true;
     onClosing?.();
@@ -150,17 +224,11 @@ export default function NoteModal({
     titleRef.current = clipped;
     if (locked) return;
 
-    if (!savedRef.current && clipped.trim() === "") {
-      setStatus("idle");
-      setError(null);
-      return;
-    }
-
     setStatus("saving");
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;
-      void persist(clipped);
+      void persist(clipped, contentRef.current);
     }, 500);
   };
 
@@ -170,7 +238,9 @@ export default function NoteModal({
     if (!current) return;
 
     if (!locked) {
-      const ok = await persist(titleRef.current);
+      const document = editorRef.current?.getDocument();
+      if (document) contentRef.current = contentFromDocument(document);
+      const ok = await persist(titleRef.current, contentRef.current);
       if (!ok) return;
     }
 
@@ -345,7 +415,7 @@ export default function NoteModal({
       >
         <div
           onClick={headerCloses ? () => void close() : undefined}
-          className={`flex h-12 shrink-0 items-center justify-between px-3 transition-colors ${
+          className={`flex h-12 shrink-0 items-center justify-between px-3 transition-colors border-b border-(--note-edge)/30 ${
             headerCloses ? "cursor-pointer hover:bg-ink/5" : ""
           }`}
         >
@@ -419,7 +489,9 @@ export default function NoteModal({
                     ) : status === "error" ? (
                       <button
                         type="button"
-                        onClick={() => void persist(titleRef.current)}
+                        onClick={() =>
+                          void persist(titleRef.current, contentRef.current)
+                        }
                         title={error ?? undefined}
                         className="cursor-pointer text-left text-accent underline-offset-2 hover:underline"
                       >
@@ -481,7 +553,7 @@ export default function NoteModal({
               disabled={locked}
               placeholder="未命名"
               aria-label="便签标题"
-              className="w-full bg-transparent py-1 pr-12 text-[22px] font-semibold leading-9 tracking-tight outline-none placeholder:text-muted/35 disabled:cursor-default"
+              className="w-full bg-transparent pt-5 pb-1 pr-12 text-[22px] font-semibold leading-9 tracking-tight outline-none placeholder:text-muted/35 disabled:cursor-default"
             />
             {count >= 25 && (
               <span className="absolute right-0 top-1/2 -translate-y-1/2 text-[11px] tabular-nums text-muted/60">
@@ -490,21 +562,34 @@ export default function NoteModal({
             )}
           </div>
 
-          <div className="mt-5 rounded-2xl border border-dashed border-[var(--note-edge)] bg-[var(--note-bg)] px-5 py-8">
-            <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-muted">
-              <span className="rounded-full border border-[var(--note-edge)] bg-[var(--note-window)] px-2 py-0.5 tracking-normal normal-case">
-                {type === "text" ? "笔记" : "待办"}
-              </span>
-              <span>内容编辑 · 下一步接入</span>
+          {type === "block" ? (
+            <div className="mt-5">
+              <div ref={editorHostRef} className="block-editor-host" />
             </div>
-            <p className="mt-3 text-[12.5px] leading-6 text-muted/80">
-              {type === "text"
-                ? "正文区域暂未实现，当前版本先把标题与保存链路跑通。"
-                : "清单区域暂未实现，当前版本先把标题与保存链路跑通。"}
-            </p>
-          </div>
+          ) : (
+            <div className="mt-5 rounded-2xl border border-dashed border-[var(--note-edge)] bg-[var(--note-bg)] px-5 py-8">
+              <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-muted">
+                <span className="rounded-full border border-[var(--note-edge)] bg-[var(--note-window)] px-2 py-0.5 tracking-normal normal-case">
+                  待办
+                </span>
+                <span>内容编辑 · 下一步接入</span>
+              </div>
+              <p className="mt-3 text-[12.5px] leading-6 text-muted/80">
+                清单区域暂未实现，当前版本先把标题与保存链路跑通。
+              </p>
+            </div>
+          )}
         </div>
       </div>
+
+      {type === "block" && inlineSelection?.rect && (
+        <InlineToolbar
+          rect={inlineSelection.rect}
+          activeMarks={inlineSelection.activeMarks}
+          onToggle={(mark) => editorRef.current?.toggleMark(mark)}
+          onDismiss={() => setInlineSelection(null)}
+        />
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
-export type NoteType = "text" | "todo";
+export type NoteType = "block" | "todo";
 export type View = "home" | "trash" | "settings";
+export type InlineMark = "bold" | "italic" | "underline" | "strike";
 
 export interface TodoItem {
   id: string;
@@ -8,11 +9,28 @@ export interface TodoItem {
   doneAt: number | null;
 }
 
+export interface TextSpan {
+  text: string;
+  marks: InlineMark[];
+}
+
+export interface TextBlock {
+  id: string;
+  type: "text";
+  spans: TextSpan[];
+}
+
+export interface BlockDocument {
+  version: 1;
+  blocks: TextBlock[];
+}
+
 export interface NoteContent {
   version: number;
   format: string;
   text?: string;
   items?: TodoItem[];
+  doc?: BlockDocument;
 }
 
 export interface NoteSummary {
@@ -39,7 +57,7 @@ export interface NotePage {
 }
 
 export function emptyContent(type: NoteType): NoteContent {
-  return type === "text"
+  return type === "block"
     ? { version: 1, format: "plain", text: "" }
     : { version: 1, format: "checklist", items: [] };
 }

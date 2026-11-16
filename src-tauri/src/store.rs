@@ -109,6 +109,14 @@ fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
+fn canonical_note_type(note_type: &str) -> String {
+    if note_type == "text" {
+        "block".to_string()
+    } else {
+        note_type.to_string()
+    }
+}
+
 fn summarize(note_type: &str, content: &Value) -> String {
     let mut lines: Vec<String> = Vec::new();
 
@@ -283,6 +291,17 @@ impl Store {
         let mut notes = load_summaries(&db)?;
         if notes.is_empty() {
             notes = migrate_legacy(&db, dir)?;
+        }
+
+        if notes.iter().any(|note| note.note_type == "text") {
+            for note in &mut notes {
+                note.note_type = canonical_note_type(&note.note_type);
+            }
+            let transaction = db.begin_write().map_err(|err| err.to_string())?;
+            for note in &notes {
+                write_meta(&transaction, note)?;
+            }
+            transaction.commit().map_err(|err| err.to_string())?;
         }
 
         let store = Store {
@@ -538,11 +557,12 @@ fn migrate_legacy(db: &Database, dir: &Path) -> Result<Vec<NoteSummary>, String>
     let transaction = db.begin_write().map_err(|err| err.to_string())?;
     let mut summaries = Vec::new();
     for note in legacy.notes {
+        let note_type = canonical_note_type(&note.note_type);
         let summary = NoteSummary {
             id: note.id,
-            note_type: note.note_type.clone(),
+            note_type: note_type.clone(),
             title: note.title,
-            summary: summarize(&note.note_type, &note.content),
+            summary: summarize(&note_type, &note.content),
             order: note.order,
             created_at: note.created_at,
             updated_at: note.updated_at,
@@ -643,7 +663,7 @@ mod tests {
     fn input(id: &str, title: &str, text: &str) -> CreateNoteInput {
         CreateNoteInput {
             id: id.to_string(),
-            note_type: "text".to_string(),
+            note_type: "block".to_string(),
             title: title.to_string(),
             content: json!({ "version": 1, "format": "plain", "text": text }),
         }
@@ -804,6 +824,7 @@ mod tests {
         let page = store.list_page(None, 10).expect("page");
         assert_eq!(page.items.len(), 1);
         assert_eq!(page.items[0].title, "旧便签");
+        assert_eq!(page.items[0].note_type, "block");
         assert_eq!(page.items[0].summary, "一\n二\n三\n四\n五");
         assert!(dir.join("maybe-todo.json.migrated").exists());
         assert_eq!(
@@ -812,6 +833,29 @@ mod tests {
         );
 
         drop(store);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn migrates_text_note_type_to_block() {
+        let dir = temp_dir("type-rename");
+        let store = Store::open_at(&dir).expect("open store");
+        store
+            .create_note(CreateNoteInput {
+                id: "legacy-text".to_string(),
+                note_type: "text".to_string(),
+                title: "旧类型".to_string(),
+                content: json!({ "version": 1, "format": "plain", "text": "正文" }),
+            })
+            .expect("create");
+        drop(store);
+
+        let reopened = Store::open_at(&dir).expect("reopen store");
+        let note = reopened.get_note("legacy-text").expect("get note");
+        assert_eq!(note.note_type, "block");
+        assert_eq!(note.summary, "正文");
+
+        drop(reopened);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

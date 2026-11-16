@@ -26,8 +26,8 @@
   }
 
   ::selection {
-    background: #ecd7b8;
-    color: #1b1a16;
+    background: var(--selection-bg, #ecd7b8);
+    color: var(--selection-text, #1b1a16);
   }
 }
 
@@ -482,6 +482,110 @@
     linear-gradient(to bottom, var(--backdrop-line) 1px, transparent 1px);
   background-size: 22px 22px;
   opacity: 0.5;
+}
+
+.block-editor-host {
+  min-height: 260px;
+  padding: 1.25rem 0 1.5rem;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.block-editor {
+  position: relative;
+  min-height: 100%;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--color-ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.block-editor-block {
+  position: relative;
+  min-height: 1.5em;
+  margin-left: -1.25rem;
+  padding-left: 1.25rem;
+  outline: none;
+  -webkit-user-drag: none;
+}
+
+.block-editor-block + .block-editor-block {
+  margin-top: 0.5rem;
+}
+
+.block-editor-drag-handle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  width: 1.25rem;
+  height: 1.5em;
+  place-items: center;
+  border-radius: 0.35rem;
+  color: var(--color-muted);
+  cursor: grab;
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+  touch-action: none;
+  transition:
+    opacity 120ms ease,
+    color 120ms ease,
+    background-color 120ms ease;
+}
+
+.block-editor-block:hover > .block-editor-drag-handle,
+.block-editor-drag-handle:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.block-editor-drag-handle:hover {
+  color: var(--color-ink);
+}
+
+.block-editor-drag-handle:active {
+  cursor: grabbing;
+}
+
+.block-editor-drag-handle svg {
+  pointer-events: none;
+}
+
+.block-editor-block.is-dragging {
+  opacity: 0.45;
+}
+
+body.is-block-dragging,
+body.is-block-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+.block-editor-drop-line {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--theme-dark);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--theme-dark) 20%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 80ms ease;
+  z-index: 2;
+}
+
+.block-editor-drop-line.is-visible {
+  opacity: 1;
+}
+
+.block-editor[contenteditable="false"] {
+  cursor: default;
+  opacity: 0.7;
 }
 
 @media (prefers-reduced-motion: reduce) {

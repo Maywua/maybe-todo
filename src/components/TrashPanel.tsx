@@ -83,7 +83,7 @@ export default function TrashPanel({
           type="button"
           onClick={askEmpty}
           disabled={notes.length === 0}
-          className="cursor-pointer rounded-lg px-2.5 py-1 text-[12px] text-accent transition hover:bg-accent-soft/60 disabled:cursor-default disabled:text-muted/30 disabled:hover:bg-transparent"
+          className="cursor-pointer rounded-lg px-2.5 py-1 text-[12px] text-accent transition disabled:cursor-default disabled:text-muted/30 disabled:hover:bg-transparent"
         >
           清空
         </button>
@@ -158,14 +158,14 @@ export default function TrashPanel({
                     <button
                       type="button"
                       onClick={() => onRestore(note.id)}
-                      className="cursor-pointer rounded-lg px-2 py-1 text-[12px] text-ink/70 transition hover:bg-paper hover:text-ink"
+                      className="cursor-pointer rounded-lg px-2 py-1 text-[12px] text-ink/70 transition hover:text-ink"
                     >
                       恢复
                     </button>
                     <button
                       type="button"
                       onClick={() => askDelete(note)}
-                      className="cursor-pointer rounded-lg px-2 py-1 text-[12px] text-accent transition hover:bg-accent-soft/60"
+                      className="cursor-pointer rounded-lg px-2 py-1 text-[12px] text-accent transition"
                     >
                       彻底删除
                     </button>
