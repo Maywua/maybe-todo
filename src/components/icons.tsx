@@ -86,6 +86,23 @@ export function ArrowLeftIcon({ className = "size-5" }: IconProps) {
   );
 }
 
+export function FilterIcon({ className = "size-4" }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 5h14M6 10h8M8.5 15h3" />
+    </svg>
+  );
+}
+
 export function CheckIcon({ className = "size-4" }: IconProps) {
   return (
     <svg
@@ -233,6 +250,25 @@ export function TodoIcon({ className = "size-4" }: IconProps) {
       aria-hidden="true"
     >
       <path d="M358.4 76.8v76.8h307.2V76.8h76.8v76.8h204.8v793.6H76.8V153.6h204.8V76.8h76.8z m-76.8 153.6H153.6v640h716.8V230.4h-128v76.8h-76.8V230.4H358.4v76.8h-76.8V230.4z m418.9184 152.6784l54.2976 54.3232-307.712 307.712-181.0432-180.992 54.3232-54.3232 126.72 126.72 253.4144-253.44z" />
+    </svg>
+  );
+}
+
+export function SnippetIcon({ className = "size-4" }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="7" y="3" width="9" height="11" rx="2" />
+      <path d="M13 17H6a2 2 0 0 1-2-2V7" />
+      <path d="M10 6.5h3.5M10 9.5h3.5" />
     </svg>
   );
 }

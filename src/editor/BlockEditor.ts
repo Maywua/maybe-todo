@@ -14,6 +14,7 @@ export interface InlineStyleAdapter {
 export interface BlockEditorOptions {
   initialDocument?: BlockDocument;
   readOnly?: boolean;
+  singleBlock?: boolean;
   onChange?: (document: BlockDocument) => void;
 }
 

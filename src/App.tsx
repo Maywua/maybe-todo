@@ -33,6 +33,8 @@ import {
 } from "./lib/repo";
 import { loadSettings, saveSettings, type Settings } from "./lib/settings";
 import { DARK_MODE_COLORS, NOTE_THEMES } from "./lib/noteThemes";
+import { copyText, copyTextFromContent } from "./lib/clipboard";
+import { NOTE_TYPE_LABELS } from "./lib/noteTypes";
 import type { Note, NoteSummary, NoteType } from "./types";
 
 type ModalState =
@@ -88,12 +90,14 @@ export default function App() {
   const [modal, setModal] = useState<ModalState | null>(null);
   const [modalNote, setModalNote] = useState<Note | null>(null);
   const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
+  const [filterType, setFilterType] = useState<NoteType | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [animateList, setAnimateList] = useState(() => !listHasAnimated);
 
   const toastTimer = useRef<number | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const loadGeneration = useRef(0);
   const pageSize = settings.pageSize;
   const theme = NOTE_THEMES[settings.noteTheme];
   const themeStyle =
@@ -158,6 +162,24 @@ export default function App() {
     }, 2000);
   }, []);
 
+  const handleCopyNote = useCallback(
+    async (id: string) => {
+      try {
+        const note = await getNote(id);
+        const text = copyTextFromContent(note.content);
+        if (text.trim() === "") {
+          showToast("内容为空");
+          return;
+        }
+        const ok = await copyText(text);
+        showToast(ok ? "已复制" : "复制失败");
+      } catch {
+        showToast("复制失败");
+      }
+    },
+    [showToast],
+  );
+
   useEffect(
     () => () => {
       if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
@@ -166,21 +188,25 @@ export default function App() {
   );
 
   const loadFirstPage = useCallback(async () => {
+    const generation = ++loadGeneration.current;
     setLoading(true);
+    setLoadingMore(false);
     setError(null);
     setPageError(null);
     try {
       await purgeExpired();
-      const page = await listSummaries(null, pageSize);
+      const page = await listSummaries(null, pageSize, filterType);
+      if (generation !== loadGeneration.current) return;
       setSummaries(page.items);
       setNextCursor(page.nextCursor);
       setHasMore(page.hasMore);
     } catch (caught) {
+      if (generation !== loadGeneration.current) return;
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
-      setLoading(false);
+      if (generation === loadGeneration.current) setLoading(false);
     }
-  }, [pageSize]);
+  }, [filterType, pageSize]);
 
   useEffect(() => {
     let alive = true;
@@ -201,19 +227,23 @@ export default function App() {
 
   const loadMore = useCallback(async () => {
     if (loading || loadingMore || !hasMore || !nextCursor) return;
+    const generation = loadGeneration.current;
     setLoadingMore(true);
     setPageError(null);
     try {
-      const page = await listSummaries(nextCursor, pageSize);
+      const page = await listSummaries(nextCursor, pageSize, filterType);
+      if (generation !== loadGeneration.current) return;
       setSummaries((previous) => mergeSummaries(previous, page.items));
       setNextCursor(page.nextCursor);
       setHasMore(page.hasMore);
     } catch {
-      setPageError("加载更多失败，点击重试");
+      if (generation === loadGeneration.current) {
+        setPageError("加载更多失败，点击重试");
+      }
     } finally {
-      setLoadingMore(false);
+      if (generation === loadGeneration.current) setLoadingMore(false);
     }
-  }, [hasMore, loading, loadingMore, nextCursor, pageSize]);
+  }, [filterType, hasMore, loading, loadingMore, nextCursor, pageSize]);
 
   useEffect(() => {
     if (loading || !hasMore || pageError) return;
@@ -268,14 +298,18 @@ export default function App() {
     const summary = toSummary(saved);
     setSummaries((previous) => {
       const exists = previous.some((note) => note.id === summary.id);
+      const without = previous.filter((note) => note.id !== summary.id);
+      if (filterType !== null && summary.type !== filterType) {
+        return without;
+      }
       if (exists) {
         return previous.map((note) =>
           note.id === summary.id ? summary : note,
         );
       }
-      return [summary, ...previous];
+      return [summary, ...without];
     });
-  }, []);
+  }, [filterType]);
 
   const handleTrashed = useCallback(
     (id: string) => {
@@ -306,6 +340,9 @@ export default function App() {
           if (previous.some((note) => note.id === restored.id)) {
             return previous;
           }
+          if (filterType !== null && restored.type !== filterType) {
+            return previous;
+          }
           return [...previous, restored].sort(byOrder);
         });
         showToast("已恢复");
@@ -313,7 +350,7 @@ export default function App() {
         showToast("恢复失败，请重试");
       }
     },
-    [showToast, trashCursor, trashed],
+    [filterType, showToast, trashCursor, trashed],
   );
 
   const handleDeleteForever = useCallback(
@@ -446,6 +483,8 @@ export default function App() {
       )}
 
       <HomeHeader
+        filterType={filterType}
+        onFilterChange={setFilterType}
         onNew={openNew}
         onOpenPanel={openPanel}
         blocked={modal !== null || panelOpen}
@@ -458,7 +497,15 @@ export default function App() {
           ) : error ? (
             <ErrorState message={error} onRetry={() => void loadFirstPage()} />
           ) : summaries.length === 0 ? (
-            <EmptyHome onNew={openNew} />
+            filterType ? (
+              <FilterEmpty
+                filterType={filterType}
+                onClear={() => setFilterType(null)}
+                onNew={openNew}
+              />
+            ) : (
+              <EmptyHome onNew={openNew} />
+            )
           ) : (
             <>
               <div
@@ -478,7 +525,9 @@ export default function App() {
                         note={note}
                         active={activeNoteId === note.id}
                         panelStyle={settings.panelStyle}
+                        showTypeLabel={filterType === null}
                         onOpen={() => void openEdit(note.id)}
+                        onCopy={() => void handleCopyNote(note.id)}
                       />
                     ))}
                   </ul>
@@ -661,6 +710,42 @@ function ErrorState({
   );
 }
 
+function FilterEmpty({
+  filterType,
+  onClear,
+  onNew,
+}: {
+  filterType: NoteType;
+  onClear: () => void;
+  onNew: (type: NoteType) => void;
+}) {
+  const label = NOTE_TYPE_LABELS[filterType];
+  return (
+    <div className="mx-auto mt-16 max-w-xl rounded-3xl border border-dashed border-line px-6 py-14 text-center">
+      <p className="text-[14px] font-medium">暂无{label}</p>
+      <p className="mt-1 text-[12.5px] text-muted">
+        当前筛选下没有{label}便签。
+      </p>
+      <div className="mt-5 flex justify-center gap-2">
+        <button
+          type="button"
+          onClick={onClear}
+          className="cursor-pointer rounded-xl border border-line bg-card px-4 py-2 text-[13px] text-ink/75 transition hover:border-accent/40 hover:text-ink"
+        >
+          查看全部
+        </button>
+        <button
+          type="button"
+          onClick={() => onNew(filterType)}
+          className="cursor-pointer rounded-xl bg-ink px-4 py-2 text-[13px] font-medium text-paper transition hover:bg-ink/85"
+        >
+          新建{label}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function EmptyHome({ onNew }: { onNew: (type: NoteType) => void }) {
   return (
     <div className="mx-auto mt-16 max-w-xl rounded-3xl border border-dashed border-line px-6 py-14 text-center">
@@ -682,6 +767,13 @@ function EmptyHome({ onNew }: { onNew: (type: NoteType) => void }) {
           className="cursor-pointer rounded-xl border border-line bg-card px-4 py-2 text-[13px] text-ink/75 transition hover:border-accent/40 hover:text-ink"
         >
           新建待办
+        </button>
+        <button
+          type="button"
+          onClick={() => onNew("snippet")}
+          className="cursor-pointer rounded-xl border border-line bg-card px-4 py-2 text-[13px] text-ink/75 transition hover:border-accent/40 hover:text-ink"
+        >
+          新建小记
         </button>
       </div>
     </div>

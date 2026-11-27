@@ -2,19 +2,37 @@ import { useEffect } from "react";
 import type { ReactNode } from "react";
 import { useMenu } from "../hooks/useMenu";
 import { inTauri } from "../lib/runtime";
+import { NOTE_FILTER_OPTIONS, NOTE_TYPE_LABELS } from "../lib/noteTypes";
 import type { NoteType } from "../types";
 import MenuPanel from "./MenuPanel";
-import { MenuIcon, NoteIcon, PlusIcon, TodoIcon } from "./icons";
+import {
+  CheckIcon,
+  FilterIcon,
+  MenuIcon,
+  NoteIcon,
+  PlusIcon,
+  SnippetIcon,
+  TodoIcon,
+} from "./icons";
 import WindowControls from "./WindowControls";
 
 interface Props {
+  filterType: NoteType | null;
+  onFilterChange: (type: NoteType | null) => void;
   onNew: (type: NoteType) => void;
   onOpenPanel: () => void;
   blocked: boolean;
 }
 
-export default function HomeHeader({ onNew, onOpenPanel, blocked }: Props) {
+export default function HomeHeader({
+  filterType,
+  onFilterChange,
+  onNew,
+  onOpenPanel,
+  blocked,
+}: Props) {
   const add = useMenu();
+  const filter = useMenu();
 
   useEffect(() => {
     if (blocked) return;
@@ -47,7 +65,7 @@ export default function HomeHeader({ onNew, onOpenPanel, blocked }: Props) {
       <MenuPanel
         open={add.open}
         align={inTauri ? "left" : "right"}
-        className={`absolute top-11 z-40 w-36 rounded-xl border border-line p-1 shadow-[0_18px_40px_-20px_rgba(27,26,22,0.5)] ${
+        className={`absolute top-11 z-40 w-40 rounded-xl border border-line p-1 shadow-[0_18px_40px_-20px_rgba(27,26,22,0.5)] ${
           inTauri ? "left-0" : "right-0"
         }`}
       >
@@ -69,6 +87,64 @@ export default function HomeHeader({ onNew, onOpenPanel, blocked }: Props) {
         >
           新建待办
         </MenuItem>
+        <MenuItem
+          icon={<SnippetIcon className="size-4" />}
+          onClick={() => {
+            add.setOpen(false);
+            onNew("snippet");
+          }}
+        >
+          新建小记
+        </MenuItem>
+      </MenuPanel>
+    </div>
+  );
+
+  const filterControl = (
+    <div className="relative" ref={filter.ref}>
+      <button
+        type="button"
+        disabled={blocked}
+        aria-label={
+          filterType ? `筛选：${NOTE_TYPE_LABELS[filterType]}` : "筛选便签"
+        }
+        title="筛选便签"
+        aria-haspopup="menu"
+        aria-expanded={filter.open}
+        onClick={() => filter.setOpen((open) => !open)}
+        className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-[12px] transition hover:text-ink disabled:cursor-default disabled:opacity-40 ${
+          filterType ? "text-ink" : "text-ink/65"
+        }`}
+      >
+        <FilterIcon className="size-4" />
+        {filterType && <span>{NOTE_TYPE_LABELS[filterType]}</span>}
+      </button>
+      <MenuPanel
+        open={filter.open}
+        align="left"
+        className="absolute left-0 top-11 z-40 w-36 rounded-xl border border-line p-1 shadow-[0_18px_40px_-20px_rgba(27,26,22,0.5)]"
+      >
+        {NOTE_FILTER_OPTIONS.map((option) => {
+          const active = filterType === option.type;
+          return (
+            <button
+              key={option.type ?? "all"}
+              type="button"
+              role="menuitemradio"
+              aria-checked={active}
+              onClick={() => {
+                onFilterChange(option.type);
+                filter.setOpen(false);
+              }}
+              className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left text-[13px] transition hover:bg-(--note-bg) ${
+                active ? "text-ink" : "text-ink/70"
+              }`}
+            >
+              <span>{option.label}</span>
+              {active && <CheckIcon className="size-3.5 text-accent" />}
+            </button>
+          );
+        })}
       </MenuPanel>
     </div>
   );
@@ -91,6 +167,8 @@ export default function HomeHeader({ onNew, onOpenPanel, blocked }: Props) {
         >
           <MenuIcon className="size-5" />
         </button>
+
+        {filterControl}
 
         {inTauri && addControl}
 

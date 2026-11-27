@@ -70,6 +70,7 @@ pub struct CreateNoteInput {
     pub note_type: String,
     pub title: String,
     pub content: Value,
+    pub completed_at: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -338,9 +339,23 @@ impl Store {
         Ok(removed.len())
     }
 
+    #[cfg(test)]
     pub fn list_page(&self, cursor: Option<String>, limit: usize) -> Result<NotePage, String> {
+        self.list_page_filtered(cursor, limit, None)
+    }
+
+    pub fn list_page_filtered(
+        &self,
+        cursor: Option<String>,
+        limit: usize,
+        note_type: Option<&str>,
+    ) -> Result<NotePage, String> {
         let inner = self.inner.lock().map_err(|err| err.to_string())?;
-        Ok(page_of(active_sorted(&inner.notes), cursor.as_deref(), limit))
+        let mut notes = active_sorted(&inner.notes);
+        if let Some(note_type) = note_type {
+            notes.retain(|note| note.note_type == note_type);
+        }
+        Ok(page_of(notes, cursor.as_deref(), limit))
     }
 
     pub fn list_trash_page(
@@ -392,7 +407,7 @@ impl Store {
             created_at: now,
             updated_at: now,
             trashed_at: None,
-            completed_at: None,
+            completed_at: input.completed_at,
             is_locked: false,
         };
         let transaction = self.db.begin_write().map_err(|err| err.to_string())?;
@@ -588,8 +603,9 @@ pub fn list_summaries(
     store: State<'_, Store>,
     cursor: Option<String>,
     limit: usize,
+    filter: Option<String>,
 ) -> Result<NotePage, String> {
-    store.list_page(cursor, limit)
+    store.list_page_filtered(cursor, limit, filter.as_deref())
 }
 
 #[tauri::command]
@@ -666,6 +682,7 @@ mod tests {
             note_type: "block".to_string(),
             title: title.to_string(),
             content: json!({ "version": 1, "format": "plain", "text": text }),
+            completed_at: None,
         }
     }
 
@@ -787,10 +804,19 @@ mod tests {
                         { "id": "6", "text": "六", "done": false, "doneAt": null }
                     ]
                 }),
+                completed_at: None,
             })
             .expect("create");
         let page = store.list_page(None, 10).expect("page");
         assert_eq!(page.items[0].summary, "✓ 一\n· 二\n· 三\n· 四\n· 五");
+        let todo_page = store
+            .list_page_filtered(None, 10, Some("todo"))
+            .expect("todo filter");
+        assert_eq!(todo_page.items.len(), 1);
+        let block_page = store
+            .list_page_filtered(None, 10, Some("block"))
+            .expect("block filter");
+        assert!(block_page.items.is_empty());
 
         drop(store);
         let _ = std::fs::remove_dir_all(&dir);
@@ -846,6 +872,7 @@ mod tests {
                 note_type: "text".to_string(),
                 title: "旧类型".to_string(),
                 content: json!({ "version": 1, "format": "plain", "text": "正文" }),
+                completed_at: None,
             })
             .expect("create");
         drop(store);

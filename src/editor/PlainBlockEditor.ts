@@ -113,6 +113,9 @@ export class PlainBlockEditor extends BlockEditor {
     root.addEventListener("paste", this.handlePaste);
     root.addEventListener("dragstart", this.preventNativeDrag);
     root.addEventListener("pointerdown", this.handleHandlePointerDown);
+    root.addEventListener("focus", this.handleRootFocus);
+    root.addEventListener("blur", this.handleRootBlur);
+    host.addEventListener("click", this.handleHostClick);
     document.addEventListener("selectionchange", this.handleSelectionChange);
     document.addEventListener("pointerdown", this.handlePointerDown);
     document.addEventListener("pointermove", this.handleCustomPointerMove);
@@ -171,6 +174,7 @@ export class PlainBlockEditor extends BlockEditor {
     );
     this.root.replaceChildren(...blocks);
     if (this.dropLine) this.root.append(this.dropLine);
+    this.syncBlockStates();
     this.emitSelection(true);
   }
 
@@ -182,6 +186,9 @@ export class PlainBlockEditor extends BlockEditor {
       this.root.removeEventListener("paste", this.handlePaste);
       this.root.removeEventListener("dragstart", this.preventNativeDrag);
       this.root.removeEventListener("pointerdown", this.handleHandlePointerDown);
+      this.root.removeEventListener("focus", this.handleRootFocus);
+      this.root.removeEventListener("blur", this.handleRootBlur);
+      this.host?.removeEventListener("click", this.handleHostClick);
       this.root.remove();
     }
     document.removeEventListener("selectionchange", this.handleSelectionChange);
@@ -216,6 +223,7 @@ export class PlainBlockEditor extends BlockEditor {
       block.append(document.createElement("br"));
     }
     this.attachDragHandle(block);
+    block.classList.toggle("is-empty", this.isBlockEmpty(block));
     return block;
   }
 
@@ -309,11 +317,82 @@ export class PlainBlockEditor extends BlockEditor {
   private emitChange(coalesce = false): void {
     const document = this.getDocument();
     this.recordHistory(document, this.captureSelection(), coalesce);
+    this.syncBlockStates();
     this.options.onChange?.(document);
   }
 
   private handleInput = (): void => {
     this.emitChange(true);
+  };
+
+  private handleRootFocus = (): void => {
+    this.syncBlockStates();
+  };
+
+  private handleRootBlur = (): void => {
+    this.getBlocks().forEach((block) => {
+      block.classList.remove("is-focused");
+    });
+  };
+
+  private handleHostClick = (event: MouseEvent): void => {
+    if (!this.root || this.options.readOnly) return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest(".block-editor-block")
+    ) {
+      return;
+    }
+    event.preventDefault();
+    this.focusTailBlock();
+  };
+
+  private focusTailBlock(): void {
+    if (!this.root) return;
+    const blocks = this.getBlocks();
+    if (blocks.length === 0) return;
+    let target = blocks[blocks.length - 1];
+    let created = false;
+
+    if (!this.isBlockEmpty(target)) {
+      if (this.options.singleBlock) {
+        this.root.focus();
+        this.applyCaretRange(
+          this.rangeAtBlockEnd(target),
+          target,
+          false,
+        );
+        this.syncBlockStates();
+        return;
+      }
+      const next = this.createBlockElement();
+      this.ensureBlockNotEmpty(next);
+      if (this.dropLine?.parentNode === this.root) {
+        this.root.insertBefore(next, this.dropLine);
+      } else {
+        this.root.append(next);
+      }
+      target = next;
+      created = true;
+    }
+
+    this.root.focus();
+    this.applyCaretRange(
+      this.rangeAtBlockStart(target),
+      target,
+      false,
+    );
+    this.syncBlockStates();
+    if (created) this.emitChange();
+  };
+
+  private syncBlockStates(): void {
+    if (!this.root) return;
+    const selected = this.blockFromSelection();
+    for (const block of this.getBlocks()) {
+      block.classList.toggle("is-empty", this.isBlockEmpty(block));
+      block.classList.toggle("is-focused", block === selected);
+    }
   };
 
   private handleBeforeInput = (event: InputEvent): void => {
@@ -326,6 +405,11 @@ export class PlainBlockEditor extends BlockEditor {
     if (event.inputType === "historyRedo") {
       event.preventDefault();
       this.redo();
+      return;
+    }
+    if (event.inputType === "insertParagraph" && this.options.singleBlock) {
+      event.preventDefault();
+      this.insertLineBreak();
       return;
     }
     if (event.inputType === "insertParagraph") {
@@ -344,6 +428,11 @@ export class PlainBlockEditor extends BlockEditor {
   private handleKeyDown = (event: KeyboardEvent): void => {
     if (event.isComposing) return;
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      this.insertLineBreak();
+      return;
+    }
+    if (event.key === "Enter" && this.options.singleBlock) {
       event.preventDefault();
       this.insertLineBreak();
       return;
@@ -658,6 +747,7 @@ export class PlainBlockEditor extends BlockEditor {
         if (snapshot) entry.selection = snapshot;
       }
     }
+    this.syncBlockStates();
     if (this.pointerSelecting) return;
     this.emitSelection();
   };
@@ -969,6 +1059,7 @@ export class PlainBlockEditor extends BlockEditor {
       this.clearDragState();
       this.setDocument(entry.document);
       this.restoreSelection(entry.selection);
+      this.syncBlockStates();
     } finally {
       this.restoringHistory = false;
     }
@@ -1142,6 +1233,7 @@ export class PlainBlockEditor extends BlockEditor {
   }
 
   private attachDragHandle(block: HTMLDivElement): void {
+    if (this.options.singleBlock) return;
     if (
       Array.from(block.children).some((child) =>
         child.classList.contains("block-editor-drag-handle"),
@@ -1361,6 +1453,10 @@ export class PlainBlockEditor extends BlockEditor {
   }
 
   private splitBlock(): void {
+    if (this.options.singleBlock) {
+      this.insertLineBreak();
+      return;
+    }
     const selection = window.getSelection();
     const block = this.blockFromSelection();
     if (!selection || selection.rangeCount === 0 || !block) return;
@@ -1408,6 +1504,14 @@ export class PlainBlockEditor extends BlockEditor {
     if (!selection || selection.rangeCount === 0 || !this.root) return;
     const range = selection.getRangeAt(0);
     if (!this.root.contains(range.commonAncestorContainer)) return;
+    try {
+      if (document.execCommand("insertLineBreak")) {
+        this.emitChange();
+        return;
+      }
+    } catch {
+      // 回退到手动插入 <br>。
+    }
     range.deleteContents();
     const br = document.createElement("br");
     range.insertNode(br);

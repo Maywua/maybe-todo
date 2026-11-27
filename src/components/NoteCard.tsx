@@ -1,21 +1,74 @@
+import { useEffect, useRef } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { PanelStyle } from "../lib/settings";
+import { noteTypeLabel } from "../lib/noteTypes";
 import type { NoteSummary } from "../types";
 
 interface Props {
   note: NoteSummary;
   active: boolean;
   panelStyle: PanelStyle;
+  showTypeLabel?: boolean;
   onOpen: () => void;
+  onCopy: () => void;
 }
 
 export default function NoteCard({
   note,
   active,
   panelStyle,
+  showTypeLabel = true,
   onOpen,
+  onCopy,
 }: Props) {
   const title = note.title.trim() || "未命名";
   const content = note.summary.trim();
+  const typeLabel = noteTypeLabel(note.type);
+  const clickTimer = useRef<number | null>(null);
+  const isSnippet = note.type === "snippet";
+
+  useEffect(
+    () => () => {
+      if (clickTimer.current !== null) {
+        window.clearTimeout(clickTimer.current);
+        clickTimer.current = null;
+      }
+    },
+    [],
+  );
+
+  const clearClickTimer = () => {
+    if (clickTimer.current === null) return;
+    window.clearTimeout(clickTimer.current);
+    clickTimer.current = null;
+  };
+
+  const handleClick = () => {
+    if (!isSnippet) {
+      onOpen();
+      return;
+    }
+    clearClickTimer();
+    clickTimer.current = window.setTimeout(() => {
+      clickTimer.current = null;
+      onCopy();
+    }, 280);
+  };
+
+  const handleDoubleClick = () => {
+    if (!isSnippet) return;
+    clearClickTimer();
+    onOpen();
+  };
+
+  const handleKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (!isSnippet) return;
+    if (event.key === "Enter" && event.shiftKey) {
+      event.preventDefault();
+      clearClickTimer();
+      onOpen();
+    }
+  };
   const isWindow = panelStyle === "window";
   const animationClass = isWindow
     ? "note-flip"
@@ -46,16 +99,34 @@ export default function NoteCard({
         >
           <button
             type="button"
-            onClick={onOpen}
-            title={title}
-            className={`${frontClass} ${faceShape} block w-full cursor-pointer bg-[var(--note-bg)] p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50`}
+            onClick={handleClick}
+            onDoubleClick={handleDoubleClick}
+            onKeyDown={handleKeyDown}
+            aria-label={
+              isSnippet
+                ? `${title}，单击复制内容，双击或 Shift+Enter 编辑`
+                : title
+            }
+            title={
+              isSnippet
+                ? "单击复制内容，双击编辑"
+                : title
+            }
+            className={`${frontClass} ${faceShape} block w-full cursor-pointer bg-(--note-bg) p-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50`}
           >
-            <span className="line-clamp-2 block text-[15px] font-medium leading-6">
+            <span className="line-clamp-2 block text-[15px] font-medium leading-6 px-1.5 pt-2 pb-2 border-b border-(--note-edge)/60">
               {title}
             </span>
-            <span className="mt-2 line-clamp-5 block min-h-[40px] whitespace-pre-line text-[13px] leading-6 text-ink/60">
+            <span className="mt-1 line-clamp-5 block min-h-[40px] whitespace-pre-line text-[13px] leading-6 px-1.5 pt-2 pb-2 text-ink/60">
               {content}
             </span>
+            {showTypeLabel && (
+              <span className="p-1 flex justify-start">
+                <span className="rounded-full border border-(--note-edge)/60 px-2 py-0.5 text-[10.5px] leading-4 text-ink/45">
+                  {typeLabel}
+                </span>
+              </span>
+            )}
           </button>
 
           <div

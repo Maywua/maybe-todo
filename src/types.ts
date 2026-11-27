@@ -1,4 +1,4 @@
-export type NoteType = "block" | "todo";
+export type NoteType = "block" | "todo" | "snippet";
 export type View = "home" | "trash" | "settings";
 export type InlineMark = "bold" | "italic" | "underline" | "strike";
 
@@ -57,7 +57,7 @@ export interface NotePage {
 }
 
 export function emptyContent(type: NoteType): NoteContent {
-  return type === "block"
-    ? { version: 1, format: "plain", text: "" }
-    : { version: 1, format: "checklist", items: [] };
+  return type === "todo"
+    ? { version: 1, format: "checklist", items: [] }
+    : { version: 1, format: "plain", text: "" };
 }

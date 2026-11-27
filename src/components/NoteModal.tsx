@@ -15,7 +15,7 @@ import {
   formatRelativeTime,
   graphemeLength,
 } from "../lib/format";
-import { emptyContent, type Note, type NoteContent, type NoteType } from "../types";
+import { emptyContent, type Note, type NoteContent, type NoteType, type TodoItem } from "../types";
 import type { PanelStyle } from "../lib/settings";
 import type { InlineSelectionState } from "../editor/BlockEditor";
 import {
@@ -23,11 +23,18 @@ import {
   createEmptyDocument,
   documentFromContent,
   isContentEmpty,
+  singleBlockDocument,
 } from "../editor/document";
+import {
+  deriveCompletedAt,
+  todoContentFromItems,
+  todoItemsFromContent,
+} from "../todo/model";
 import { PlainBlockEditor } from "../editor/PlainBlockEditor";
 import { ArrowLeftIcon, CloseIcon, LockIcon, MenuIcon } from "./icons";
 import InlineToolbar from "./InlineToolbar";
 import MenuPanel from "./MenuPanel";
+import TodoEditor from "./TodoEditor";
 
 type Status = "idle" | "saving" | "saved" | "error";
 
@@ -76,21 +83,31 @@ export default function NoteModal({
   const editorHostRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<PlainBlockEditor | null>(null);
   const initialDocumentRef = useRef(
-    type === "block" ? documentFromContent(note?.content) : createEmptyDocument(),
+    type === "todo"
+      ? createEmptyDocument()
+      : type === "snippet"
+        ? singleBlockDocument(documentFromContent(note?.content))
+        : documentFromContent(note?.content),
+  );
+  const initialTodoItemsRef = useRef(
+    type === "todo" ? todoItemsFromContent(note?.content) : [],
   );
   const contentRef = useRef<NoteContent>(
-    type === "block"
+    type === "block" || type === "snippet"
       ? contentFromDocument(initialDocumentRef.current)
-      : note?.content ?? emptyContent(type),
+      : type === "todo"
+        ? todoContentFromItems(initialTodoItemsRef.current)
+        : note?.content ?? emptyContent(type),
   );
 
   useEffect(() => {
-    if (type !== "block") return;
+    if (type !== "block" && type !== "snippet") return;
     const host = editorHostRef.current;
     if (!host) return;
     const editor = new PlainBlockEditor({
       initialDocument: initialDocumentRef.current,
       readOnly: locked,
+      singleBlock: type === "snippet",
       onChange: (document) => {
         const content = contentFromDocument(document);
         contentRef.current = content;
@@ -134,6 +151,13 @@ export default function NoteModal({
       }
       const normalized = nextTitle.trim();
       const current = savedRef.current;
+      const nextCompletedAt =
+        type === "todo"
+          ? deriveCompletedAt(
+              todoItemsFromContent(nextContent),
+              current?.completedAt ?? null,
+            )
+          : (current?.completedAt ?? null);
 
       if (!current && normalized === "" && isContentEmpty(nextContent)) {
         setStatus("idle");
@@ -143,10 +167,14 @@ export default function NoteModal({
       const contentChanged =
         !current ||
         JSON.stringify(current.content) !== JSON.stringify(nextContent);
+      const completedChanged = current
+        ? current.completedAt !== nextCompletedAt
+        : false;
       if (
         current &&
         normalized === current.title &&
-        !contentChanged
+        !contentChanged &&
+        !completedChanged
       ) {
         setStatus("saved");
         setError(null);
@@ -161,12 +189,13 @@ export default function NoteModal({
             id: current.id,
             title: normalized,
             content: nextContent,
-            completedAt: current.completedAt,
+            completedAt: nextCompletedAt,
           })
           : await createNote({
             type,
             title: normalized,
             content: nextContent,
+            completedAt: nextCompletedAt,
           });
         const created = !current;
         savedRef.current = saved;
@@ -196,6 +225,30 @@ export default function NoteModal({
       return run;
     },
     [persistNow],
+  );
+
+  const handleTodoChange = useCallback(
+    (items: TodoItem[], immediate = false) => {
+      const content = todoContentFromItems(items);
+      contentRef.current = content;
+      if (closingRef.current || locked) return;
+
+      setStatus("saving");
+      setError(null);
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      if (immediate) {
+        void persist(titleRef.current, content);
+        return;
+      }
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null;
+        void persist(titleRef.current, content);
+      }, 500);
+    },
+    [locked, persist],
   );
 
   const close = useCallback(async () => {
@@ -408,7 +461,19 @@ export default function NoteModal({
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={mode === "new" ? "新建便签" : "编辑便签"}
+        aria-label={
+          mode === "new"
+            ? type === "todo"
+              ? "新建待办"
+              : type === "snippet"
+                ? "新建小记"
+                : "新建便签"
+            : type === "todo"
+              ? "编辑待办"
+              : type === "snippet"
+                ? "编辑小记"
+                : "编辑便签"
+        }
         tabIndex={-1}
         onKeyDown={handleDialogKeyDown}
         className={`flex flex-col overflow-hidden border border-[var(--note-edge)] bg-[var(--note-window)] shadow-[0_30px_80px_-30px_rgba(27,26,22,0.6)] ${dialogShape} ${dialogAnimation}`}
@@ -562,27 +627,25 @@ export default function NoteModal({
             )}
           </div>
 
-          {type === "block" ? (
+          {type !== "todo" ? (
             <div className="mt-5">
               <div ref={editorHostRef} className="block-editor-host" />
             </div>
           ) : (
-            <div className="mt-5 rounded-2xl border border-dashed border-[var(--note-edge)] bg-[var(--note-bg)] px-5 py-8">
-              <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-muted">
-                <span className="rounded-full border border-[var(--note-edge)] bg-[var(--note-window)] px-2 py-0.5 tracking-normal normal-case">
-                  待办
-                </span>
-                <span>内容编辑 · 下一步接入</span>
-              </div>
-              <p className="mt-3 text-[12.5px] leading-6 text-muted/80">
-                清单区域暂未实现，当前版本先把标题与保存链路跑通。
-              </p>
+            <div className="mt-5">
+              <TodoEditor
+                key={note?.id ?? "new-todo"}
+                initialItems={initialTodoItemsRef.current}
+                locked={locked}
+                onChange={handleTodoChange}
+                onToast={onToast}
+              />
             </div>
           )}
         </div>
       </div>
 
-      {type === "block" && inlineSelection?.rect && (
+      {(type === "block" || type === "snippet") && inlineSelection?.rect && (
         <InlineToolbar
           rect={inlineSelection.rect}
           activeMarks={inlineSelection.activeMarks}

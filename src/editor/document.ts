@@ -79,6 +79,23 @@ export function normalizeDocument(document: BlockDocument): BlockDocument {
   };
 }
 
+export function singleBlockDocument(document: BlockDocument): BlockDocument {
+  const normalized = normalizeDocument(document);
+  if (normalized.blocks.length <= 1) return normalized;
+  return {
+    version: 1,
+    blocks: [
+      {
+        id: newBlockId(),
+        type: "text",
+        spans: normalizeSpans([
+          { text: documentToText(normalized), marks: [] },
+        ]),
+      },
+    ],
+  };
+}
+
 function documentFromPlainText(text: string): BlockDocument {
   const normalized = text.replace(/\r\n?/g, "\n");
   if (normalized === "") return createEmptyDocument();
@@ -126,7 +143,8 @@ export function isContentEmpty(content: NoteContent | null | undefined): boolean
   if (content.doc) {
     return documentToText(content.doc).trim() === "";
   }
-  return (
-    (content.text ?? "").trim() === "" && (content.items?.length ?? 0) === 0
+  const hasTodoText = (content.items ?? []).some(
+    (item) => (item.text ?? "").trim() !== "",
   );
+  return (content.text ?? "").trim() === "" && !hasTodoText;
 }

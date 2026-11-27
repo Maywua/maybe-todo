@@ -16,6 +16,7 @@ export interface CreateNoteInput {
   type: NoteType;
   title: string;
   content: NoteContent;
+  completedAt?: number | null;
 }
 
 export interface UpdateNoteInput {
@@ -43,7 +44,10 @@ function normalizeNote(value: unknown): Note | null {
   const rawType = (value as { type?: unknown }).type;
   if (
     typeof note.id !== "string" ||
-    (rawType !== "block" && rawType !== "todo" && rawType !== "text") ||
+    (rawType !== "block" &&
+      rawType !== "todo" &&
+      rawType !== "snippet" &&
+      rawType !== "text") ||
     typeof note.title !== "string" ||
     typeof note.content !== "object" ||
     note.content === null ||
@@ -178,7 +182,7 @@ function webCreateNote(input: CreateNoteInput): Note {
     createdAt: now,
     updatedAt: now,
     trashedAt: null,
-    completedAt: null,
+    completedAt: input.completedAt ?? null,
     isLocked: false,
   };
   writeAll([...all, note]);
@@ -259,9 +263,17 @@ function webPurgeExpired(): number {
 export async function listSummaries(
   cursor: string | null,
   limit: number,
+  filter: NoteType | null = null,
 ): Promise<NotePage> {
-  if (inTauri) return invoke<NotePage>("list_summaries", { cursor, limit });
-  return pageOf(activeSorted(readAll()), cursor, limit);
+  if (inTauri) {
+    return invoke<NotePage>("list_summaries", { cursor, limit, filter });
+  }
+  const notes = activeSorted(readAll());
+  return pageOf(
+    filter ? notes.filter((note) => note.type === filter) : notes,
+    cursor,
+    limit,
+  );
 }
 
 export async function listTrashedSummaries(
