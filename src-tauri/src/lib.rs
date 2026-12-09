@@ -71,7 +71,12 @@ pub fn run() {
                         .unwrap_or_else(|_| PathBuf::from("."))
                         .join("webview")
                 });
-            std::fs::create_dir_all(&data_dir)?;
+            std::fs::create_dir_all(&data_dir).map_err(|err| {
+                std::io::Error::other(format!(
+                    "创建 WebView 数据目录失败 ({}): {err}",
+                    data_dir.display()
+                ))
+            })?;
 
             WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("Maybe Todo")
@@ -80,7 +85,10 @@ pub fn run() {
                 .decorations(false)
                 .center()
                 .data_directory(data_dir)
-                .build()?;
+                .build()
+                .map_err(|err| {
+                    std::io::Error::other(format!("创建主窗口失败: {err}"))
+                })?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

@@ -37,7 +37,7 @@ export default function WindowControls() {
   if (!inTauri) return null;
 
   return (
-    <div className="ml-1 flex items-center border-l border-line/70 pl-1">
+    <div className="ml-1 flex items-center">
       <button
         type="button"
         aria-label="最小化窗口"

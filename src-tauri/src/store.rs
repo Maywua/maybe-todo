@@ -273,8 +273,11 @@ impl Store {
     }
 
     pub(crate) fn open_at(dir: &Path) -> Result<Self, String> {
-        std::fs::create_dir_all(dir).map_err(|err| err.to_string())?;
-        let db = Database::create(dir.join("maybe-todo.redb")).map_err(|err| err.to_string())?;
+        std::fs::create_dir_all(dir)
+            .map_err(|err| format!("创建数据目录失败 ({}): {err}", dir.display()))?;
+        let db_path = dir.join("maybe-todo.redb");
+        let db = Database::create(&db_path)
+            .map_err(|err| format!("打开数据库失败 ({}): {err}", db_path.display()))?;
 
         {
             let transaction = db.begin_write().map_err(|err| err.to_string())?;

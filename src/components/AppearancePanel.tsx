@@ -55,10 +55,6 @@ export default function AppearancePanel({
 
   return (
     <div className="px-5 py-5">
-      <p className="mb-5 text-[12.5px] leading-5 text-muted">
-        调整明暗模式、便签打开方式、首页背景和配色。
-      </p>
-
       <div className="flex flex-col gap-3">
         <section className="rounded-2xl border border-line bg-card/65 p-4">
           <div className="flex items-center justify-between gap-4">

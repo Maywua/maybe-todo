@@ -504,9 +504,9 @@ export default function NoteModal({
                     openMenu();
                   }
                 }}
-                className="relative grid size-8 cursor-pointer place-items-center rounded-lg text-muted transition hover:text-ink"
+                className="relative grid size-8 pt-2 cursor-pointer place-items-center rounded-lg text-muted transition hover:text-ink"
               >
-                <MenuIcon className="size-4" />
+                <MenuIcon className="size-5" />
                 {status === "saving" && (
                   <span className="absolute right-1 top-1 size-1.5 animate-pulse rounded-full bg-leaf" />
                 )}

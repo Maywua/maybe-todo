@@ -608,7 +608,6 @@ export default function App() {
                 error={trashError}
                 onLoadMore={loadMoreTrash}
                 onRetry={() => void loadTrash(true)}
-                onClose={closePanel}
                 onRestore={(id) => void handleRestore(id)}
                 onDeleteForever={(id) => void handleDeleteForever(id)}
                 onEmptyTrash={() => void handleEmptyTrash()}
@@ -749,31 +748,19 @@ function FilterEmpty({
 function EmptyHome({ onNew }: { onNew: (type: NoteType) => void }) {
   return (
     <div className="mx-auto mt-16 max-w-xl rounded-3xl border border-dashed border-line px-6 py-14 text-center">
-      <p className="text-[14px] font-medium">先记下来，再决定</p>
       <p className="mt-1 text-[12.5px] text-muted">
-        还没有一条便签。新建一条，从一句话开始。
+        还没有一条便签 ( ⁰▿⁰)
+      </p>
+      <p className="mt-1 text-[12.5px] text-muted">
+        要不？ 先从点击新建按钮开始
       </p>
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
         <button
           type="button"
           onClick={() => onNew("block")}
-          className="cursor-pointer rounded-xl bg-ink px-4 py-2 text-[13px] font-medium text-paper transition hover:bg-ink/85"
+          className="cursor-pointer rounded-xl px-4 py-2 border border-muted text-[13px] font-medium text-ink transition"
         >
           新建笔记
-        </button>
-        <button
-          type="button"
-          onClick={() => onNew("todo")}
-          className="cursor-pointer rounded-xl border border-line bg-card px-4 py-2 text-[13px] text-ink/75 transition hover:border-accent/40 hover:text-ink"
-        >
-          新建待办
-        </button>
-        <button
-          type="button"
-          onClick={() => onNew("snippet")}
-          className="cursor-pointer rounded-xl border border-line bg-card px-4 py-2 text-[13px] text-ink/75 transition hover:border-accent/40 hover:text-ink"
-        >
-          新建小记
         </button>
       </div>
     </div>

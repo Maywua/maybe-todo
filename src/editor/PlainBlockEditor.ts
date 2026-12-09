@@ -11,6 +11,7 @@ import {
   normalizeDocument,
   normalizeSpans,
 } from "./document";
+import dragHandleSvg from "../assets/icons/drag-handle.svg?raw";
 import type { BlockDocument, TextBlock, TextSpan } from "../types";
 
 const MARK_COMMANDS: Record<InlineMark, string> = {
@@ -1249,8 +1250,7 @@ export class PlainBlockEditor extends BlockEditor {
     handle.setAttribute("role", "button");
     handle.setAttribute("aria-label", "拖动调整块位置");
     handle.title = "拖动调整块位置";
-    handle.innerHTML =
-      '<svg viewBox="0 0 10 16" width="10" height="16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.2" /><circle cx="7" cy="3" r="1.2" /><circle cx="3" cy="8" r="1.2" /><circle cx="7" cy="8" r="1.2" /><circle cx="3" cy="13" r="1.2" /><circle cx="7" cy="13" r="1.2" /></svg>';
+    handle.innerHTML = dragHandleSvg;
     block.prepend(handle);
   }
 

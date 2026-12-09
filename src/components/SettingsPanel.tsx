@@ -1,4 +1,3 @@
-import { inTauri } from "../lib/runtime";
 import { PAGE_SIZE_OPTIONS, type Settings } from "../lib/settings";
 
 interface Props {
@@ -20,10 +19,6 @@ export default function SettingsPanel({
 
   return (
     <div className="px-5 py-5">
-      <p className="mb-5 text-[12.5px] leading-5 text-muted">
-        管理便签分页和本地数据。
-      </p>
-
       <div className="flex flex-col gap-3">
         <section className="rounded-2xl border border-line bg-card/65 p-5">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -60,31 +55,7 @@ export default function SettingsPanel({
             </div>
           </div>
         </section>
-
-        <section className="rounded-2xl border border-line bg-card/65 p-5">
-          <h2 className="text-[14px] font-medium">数据</h2>
-          <div className="mt-4 flex flex-col gap-3">
-            <Row
-              label="存储方式"
-              value={inTauri ? "本地数据库" : "浏览器本地存储"}
-            />
-            <Row label="回收站保留" value="30 天" />
-            <Row label="网络同步" value="未开启" />
-          </div>
-          <p className="mt-4 border-t border-line/70 pt-3 text-[11.5px] leading-5 text-muted">
-            便签、待办和设置都只保存在本机，不会上传到服务器。
-          </p>
-        </section>
       </div>
-    </div>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-4">
-      <span className="text-[12.5px] text-ink/70">{label}</span>
-      <span className="text-[12.5px] text-muted">{value}</span>
     </div>
   );
 }

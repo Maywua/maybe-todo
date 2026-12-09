@@ -58,7 +58,7 @@ export default function HomeHeader({
         aria-label="新建笔记"
         title="新建笔记"
         onClick={handleAddClick}
-        className="grid size-9 cursor-pointer place-items-center rounded-xl text-ink/65 transition hover:text-ink"
+        className="grid size-8 cursor-pointer place-items-center rounded-xl text-ink/65 transition hover:text-ink"
       >
         <PlusIcon className="size-5" />
       </button>
@@ -112,11 +112,11 @@ export default function HomeHeader({
         aria-haspopup="menu"
         aria-expanded={filter.open}
         onClick={() => filter.setOpen((open) => !open)}
-        className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-[12px] transition hover:text-ink disabled:cursor-default disabled:opacity-40 ${
+        className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-[12px] transition hover:text-ink ${
           filterType ? "text-ink" : "text-ink/65"
         }`}
       >
-        <FilterIcon className="size-4" />
+        <FilterIcon className="size-5" />
         {filterType && <span>{NOTE_TYPE_LABELS[filterType]}</span>}
       </button>
       <MenuPanel
@@ -163,7 +163,7 @@ export default function HomeHeader({
           aria-label="功能菜单"
           aria-haspopup="dialog"
           onClick={onOpenPanel}
-          className="grid size-9 cursor-pointer place-items-center rounded-xl hover:text-ink"
+          className="grid size-8 cursor-pointer place-items-center rounded-xl text-ink/65 transition hover:text-ink"
         >
           <MenuIcon className="size-5" />
         </button>

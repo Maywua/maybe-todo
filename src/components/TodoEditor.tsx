@@ -5,6 +5,7 @@ import type {
 } from "react";
 import { cutGraphemes, graphemeLength } from "../lib/format";
 import type { TodoItem } from "../types";
+import { CloseIcon } from "./icons";
 import {
   TODO_MAX_ITEMS,
   TODO_MAX_TEXT,
@@ -201,17 +202,7 @@ export default function TodoEditor({
                   aria-label={blank ? `删除第 ${index + 1} 行` : `删除：${item.text}`}
                   className="todo-delete"
                 >
-                  <svg
-                    viewBox="0 0 16 16"
-                    className="size-3.5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M4 4l8 8M12 4l-8 8" />
-                  </svg>
+                  <CloseIcon className="size-3.5" />
                 </button>
               )}
             </li>

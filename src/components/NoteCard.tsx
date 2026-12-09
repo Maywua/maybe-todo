@@ -3,6 +3,7 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { PanelStyle } from "../lib/settings";
 import { noteTypeLabel } from "../lib/noteTypes";
 import type { NoteSummary } from "../types";
+import { NoteIcon, SnippetIcon, TodoIcon } from "./icons";
 
 interface Props {
   note: NoteSummary;
@@ -24,6 +25,12 @@ export default function NoteCard({
   const title = note.title.trim() || "未命名";
   const content = note.summary.trim();
   const typeLabel = noteTypeLabel(note.type);
+  const TypeIcon =
+    note.type === "todo"
+      ? TodoIcon
+      : note.type === "snippet"
+        ? SnippetIcon
+        : NoteIcon;
   const clickTimer = useRef<number | null>(null);
   const isSnippet = note.type === "snippet";
 
@@ -114,15 +121,16 @@ export default function NoteCard({
             }
             className={`${frontClass} ${faceShape} block w-full cursor-pointer bg-(--note-bg) p-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50`}
           >
-            <span className="line-clamp-2 block text-[15px] font-medium leading-6 px-1.5 pt-2 pb-2 border-b border-(--note-edge)/60">
+            <span className="line-clamp-2 block text-[16px] leading-6 px-1.5 pt-2 pb-2 border-(--note-edge)/60">
               {title}
             </span>
-            <span className="mt-1 line-clamp-5 block min-h-[40px] whitespace-pre-line text-[13px] leading-6 px-1.5 pt-2 pb-2 text-ink/60">
+            <span className="mt-1 line-clamp-5 block min-h-10 whitespace-pre-line text-[13px] leading-6 px-1.5 pt-2 pb-2 text-ink/60">
               {content}
             </span>
             {showTypeLabel && (
               <span className="p-1 flex justify-start">
-                <span className="rounded-full border border-(--note-edge)/60 px-2 py-0.5 text-[10.5px] leading-4 text-ink/45">
+                <span className="flex items-center gap-1.5 rounded-2xl border border-ink/10 px-3 py-1 text-[10.5px] leading-4 text-ink/45">
+                  <TypeIcon className="size-3.5" />
                   {typeLabel}
                 </span>
               </span>
